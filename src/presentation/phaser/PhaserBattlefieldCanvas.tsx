@@ -135,18 +135,20 @@ class BattlefieldScene extends Phaser.Scene {
       )
       .setOrigin(0, 0)
       .setDepth(-2)
-      .setAlpha(0.58);
+      .setAlpha(this.theme === 'winter' ? 0.58 : 0.78);
     this.scenicStripSprite = this.add
       .image(0, 0, this.theme === 'winter' ? 'scenic-winter' : 'scenic-spring')
       .setOrigin(0, 0)
       .setDepth(-1)
-      .setAlpha(0.82);
-    this.title = this.add.text(24, 18, 'Vườn xuân · đường bay thực', {
-      color: '#26354d',
-      fontFamily: 'Georgia, serif',
-      fontSize: '20px',
-      fontStyle: 'bold',
-    });
+      .setAlpha(this.theme === 'winter' ? 0.96 : 0);
+    this.title = this.add
+      .text(24, 18, 'Vườn xuân · đường bay thực', {
+        color: '#26354d',
+        fontFamily: 'Trebuchet MS, Arial Rounded MT Bold, sans-serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+      })
+      .setDepth(12);
     this.unsubscribe = this.session.subscribe((state, events) => {
       this.state = state;
       this.handleSimulationEvents(events);
@@ -256,8 +258,8 @@ class BattlefieldScene extends Phaser.Scene {
     const layout = this.createLayout();
     this.environmentSprite?.setPosition(0, 0).setDisplaySize(width, height);
     this.scenicStripSprite
-      ?.setPosition(0, Math.max(0, layout.boardTop - layout.cellPx * 1.2))
-      .setDisplaySize(width, Math.max(80, layout.cellPx * 1.05));
+      ?.setPosition(0, Math.max(0, layout.boardTop - layout.cellPx * 1.55))
+      .setDisplaySize(width, Math.max(110, layout.cellPx * 1.55));
     graphics.clear();
 
     graphics.fillStyle(this.theme === 'winter' ? 0xc9e1e5 : 0xc7dfaa, 1);
@@ -446,11 +448,7 @@ class BattlefieldScene extends Phaser.Scene {
               ease: 'Quad.easeOut',
               onComplete: () => label.destroy(),
             });
-            this.playEffectAt(
-              event.blocked ? 'vfx-shield' : 'vfx-hit',
-              point,
-              layout.cellPx * 0.52,
-            );
+            this.playEffectAt(event.blocked ? 'vfx-shield' : 'vfx-hit', point, layout.cellPx * 0.7);
           }
         }
         this.playSound(event.blocked ? 'audio-sfx-armor-break' : 'audio-sfx-impact');
@@ -473,7 +471,11 @@ class BattlefieldScene extends Phaser.Scene {
       if (event.type === 'enemyDefeated') {
         const sprite = this.enemySprites.get(event.enemyId);
         if (sprite !== undefined) {
-          this.playEffectAt('vfx-defeat', { x: sprite.x, y: sprite.y }, 56);
+          this.playEffectAt(
+            'vfx-defeat',
+            { x: sprite.x, y: sprite.y },
+            Math.max(56, this.createLayout().cellPx * 0.9),
+          );
         }
         this.playSound('audio-sfx-defeat');
       }
@@ -569,9 +571,11 @@ class BattlefieldScene extends Phaser.Scene {
     const top = layout.boardTop - 18;
     const width = layout.cellPx * state.board.columns + 36;
     const height = layout.cellPx * state.board.rows + 36;
-    graphics.fillStyle(this.theme === 'winter' ? 0xeaf5f1 : 0xdcebc1, 0.92);
+    graphics.fillStyle(0x80522f, 0.22);
+    graphics.fillRoundedRect(left - 4, top + 5, width + 8, height + 8, 24);
+    graphics.fillStyle(this.theme === 'winter' ? 0xeaf5f1 : 0xdcebc1, 0.96);
     graphics.fillRoundedRect(left, top, width, height, 22);
-    graphics.lineStyle(4, this.theme === 'winter' ? 0xb6d4d4 : 0x9dbd78, 0.9);
+    graphics.lineStyle(4, this.theme === 'winter' ? 0xb6d4d4 : 0x80522f, 0.82);
     graphics.strokeRoundedRect(left, top, width, height, 22);
 
     if (this.theme === 'winter') {
@@ -711,10 +715,13 @@ class BattlefieldScene extends Phaser.Scene {
         unit.kind === 'shield' ||
         unit.kind === 'fire' ||
         unit.kind === 'witch'
-          ? 0.86
-          : 0.78);
+          ? 1.1
+          : unit.kind === 'nest'
+            ? 0.9
+            : 1.02);
       sprite.setPosition(center.x, center.y + bob + (authored ? layout.cellPx * 0.24 : 0));
       sprite.setDisplaySize(width, authored ? width : width * 0.8);
+      sprite.setDepth(7 + center.y / 10000);
       sprite.setAlpha(
         unit.attackState === 'COOLDOWN' ? 0.74 : unit.assignedFormula === null ? 0.84 : 1,
       );
@@ -748,7 +755,7 @@ class BattlefieldScene extends Phaser.Scene {
       if (sprite.texture.key !== key) sprite.setTexture(key);
       const center = worldToScreen(enemy.position, state.board, layout);
       const size = authored
-        ? layout.cellPx * (enemy.kind === 'guardian' ? 1.06 : 0.82)
+        ? layout.cellPx * (enemy.kind === 'guardian' ? 1.28 : 1.04)
         : layout.cellPx * (enemy.kind === 'guardian' ? 1.06 : enemy.radius * 2.35);
       const bob =
         !this.reducedMotion && enemy.kind === 'raven'
@@ -756,6 +763,7 @@ class BattlefieldScene extends Phaser.Scene {
           : 0;
       sprite.setPosition(center.x, center.y + bob + (authored ? layout.cellPx * 0.2 : 0));
       sprite.setDisplaySize(size, authored ? size : size * 0.88);
+      sprite.setDepth(6 + center.y / 10000);
       sprite.setRotation(enemy.kind === 'raven' ? Math.sin(state.tick / 9) * 0.06 : 0);
     }
     this.removeInactiveSprites(this.enemySprites, active);
@@ -836,7 +844,7 @@ class BattlefieldScene extends Phaser.Scene {
         state.board,
         layout,
       );
-      const size = Math.max(16, layout.cellPx * projectile.radius * 2.8);
+      const size = Math.max(19, layout.cellPx * projectile.radius * 3.6);
       sprite.setPosition(point.x, point.y);
       sprite.setDisplaySize(size, size);
       sprite.setRotation(state.tick / 3);
@@ -937,7 +945,7 @@ class BattlefieldScene extends Phaser.Scene {
         state.board,
         layout,
       );
-      graphics.lineStyle(5, 0xf3fbff, 0.38);
+      graphics.lineStyle(6, 0xf3fbff, 0.48);
       graphics.lineBetween(
         point.x - layout.cellPx * 0.3,
         point.y,
@@ -945,7 +953,7 @@ class BattlefieldScene extends Phaser.Scene {
         point.y,
       );
       graphics.fillStyle(0xffffff, 0.62);
-      graphics.fillCircle(point.x - layout.cellPx * 0.34, point.y, 3);
+      graphics.fillCircle(point.x - layout.cellPx * 0.34, point.y, 4);
     }
   }
 
@@ -1230,7 +1238,7 @@ export function PhaserBattlefieldCanvas({
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
-      backgroundColor: '#dff0cc',
+      backgroundColor: theme === 'winter' ? '#bfdcdf' : '#b8dff0',
       scene: [BattlefieldScene],
       scale: {
         mode: Phaser.Scale.RESIZE,

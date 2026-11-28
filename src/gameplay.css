@@ -732,6 +732,161 @@
 .result-actions .button {
   min-height: 40px;
 }
+.battlefield-page {
+  --game-ink: #26354d;
+  --game-wood-dark: #80522f;
+  --game-wood-light: #c38b56;
+  --game-paper: #fff2d5;
+  --game-action: #246d9c;
+  background:
+    radial-gradient(circle at 76% 7%, rgb(255 246 190 / 42%), transparent 30%),
+    linear-gradient(145deg, #dcecc9, #c3dfb8 48%, #a9c98f);
+}
+.battlefield-page.winter {
+  background:
+    radial-gradient(circle at 78% 7%, rgb(255 255 255 / 62%), transparent 30%),
+    linear-gradient(145deg, #e4f3f2, #c0dfe3 48%, #a7c9d1);
+}
+.battlefield-page .game-hud,
+.battlefield-page .unit-rail,
+.battlefield-page .trajectory-dock {
+  border-color: var(--game-wood-dark);
+  background-color: var(--game-paper);
+  background-image:
+    linear-gradient(rgb(255 242 213 / 88%), rgb(255 242 213 / 88%)),
+    url('/assets/ui/panel-wood.png');
+  background-size: 100% 100%;
+  box-shadow:
+    0 7px 0 rgb(128 82 47 / 35%),
+    0 13px 24px rgb(43 75 63 / 14%),
+    inset 0 1px rgb(255 255 255 / 86%);
+  backdrop-filter: none;
+}
+.battlefield-page .game-hud {
+  border-width: 2px;
+}
+.battlefield-page .chapter-mark {
+  border-color: var(--game-wood-dark);
+  background: var(--game-action);
+  box-shadow: 0 4px 0 var(--game-wood-dark);
+}
+.battlefield-page .hud-kicker,
+.battlefield-page .rail-heading .eyebrow,
+.battlefield-page .selected-pilot .eyebrow,
+.battlefield-page .dock-heading .eyebrow,
+.battlefield-page .lab-title-row .eyebrow {
+  color: var(--game-wood-dark);
+}
+.battlefield-page .heart-pill {
+  border-color: #e3a095;
+  background: rgb(255 242 213 / 85%);
+}
+.battlefield-page .heart-icon {
+  width: 19px;
+  height: 19px;
+}
+.battlefield-page .hud-pause,
+.battlefield-page .hud-exit,
+.battlefield-page .unit-roll,
+.battlefield-page .rail-action,
+.battlefield-page .rail-cancel {
+  border-color: var(--game-wood-light);
+  color: var(--game-ink);
+  background: var(--game-paper);
+}
+.battlefield-page .hud-pause:hover:not(:disabled),
+.battlefield-page .hud-exit:hover,
+.battlefield-page .unit-roll:hover:not(:disabled),
+.battlefield-page .rail-action:hover,
+.battlefield-page .rail-cancel:hover {
+  border-color: var(--game-action);
+  background: #e6f3f3;
+}
+.battlefield-page .unit-card {
+  grid-template-columns: 48px minmax(0, 1fr);
+  min-height: 66px;
+  border-color: var(--game-wood-light);
+  background-color: var(--game-paper);
+}
+.battlefield-page .unit-card[aria-pressed='true'] {
+  border-color: var(--game-action);
+  background-color: #dceff2;
+  box-shadow: inset 0 0 0 2px rgb(36 109 156 / 18%);
+}
+.battlefield-page .unit-card img {
+  width: 48px;
+  height: 48px;
+}
+.battlefield-page .battlefield-stage {
+  border-color: var(--game-wood-dark);
+  background: #b8dff0;
+  box-shadow:
+    0 7px 0 rgb(128 82 47 / 36%),
+    0 16px 30px rgb(43 75 63 / 17%),
+    inset 0 0 0 2px rgb(255 242 213 / 84%);
+}
+.battlefield-page .stage-caption {
+  color: var(--game-ink);
+}
+.battlefield-page .status-dot {
+  background: var(--game-action);
+  box-shadow: 0 0 0 3px rgb(36 109 156 / 20%);
+}
+.battlefield-page .tactical-strip button {
+  min-height: 40px;
+  border-color: var(--game-wood-light);
+  background-color: var(--game-paper);
+}
+.battlefield-page .tactical-strip button:hover:not(:disabled) {
+  border-color: var(--game-action);
+}
+.battlefield-page .skill-glyph {
+  width: 21px;
+  height: 21px;
+  border-radius: 7px;
+}
+.battlefield-page .tactical-strip button {
+  grid-template-columns: 23px minmax(0, 1fr) auto;
+}
+.battlefield-page .formula-lab {
+  padding: 4px 4px 0 8px;
+}
+.battlefield-page .formula-input-row input {
+  border-color: #c38b56;
+  background: #fffdf6;
+}
+.battlefield-page .formula-input-row .button-primary,
+.battlefield-page .result-actions .button-primary {
+  color: #fff;
+  background-color: var(--game-action);
+  background-image: url('/assets/ui/button-primary.png');
+  background-size: 100% 100%;
+  box-shadow: 0 4px 0 var(--game-wood-dark);
+}
+.battlefield-page .formula-input-row .button-secondary,
+.battlefield-page .result-actions .button-secondary {
+  color: var(--game-ink);
+  background-color: var(--game-paper);
+  background-image: url('/assets/ui/button-secondary.png');
+  background-size: 100% 100%;
+  box-shadow: 0 4px 0 rgb(128 82 47 / 45%);
+}
+.battlefield-page .formula-shortcuts button,
+.battlefield-page .formula-history > span {
+  border-color: #d7b27d;
+  background: #fff8e8;
+}
+.battlefield-page .result-card {
+  border-color: var(--game-wood-dark);
+  background-color: var(--game-paper);
+  background-image:
+    linear-gradient(rgb(255 242 213 / 88%), rgb(255 242 213 / 88%)),
+    url('/assets/ui/panel-wood.png');
+  background-size: 100% 100%;
+  box-shadow:
+    0 8px 0 rgb(128 82 47 / 34%),
+    0 20px 45px rgb(29 51 55 / 25%);
+}
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {

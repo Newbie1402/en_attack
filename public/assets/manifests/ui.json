@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "implementation": "CSS layout plus local SVG character art; no text is baked into image assets",
+  "implementation": "Accessible DOM HUD skinned with local Pack 06 wood, parchment, button, bar and heart assets; no text is baked into image assets",
   "surfaces": [
     "hud",
     "wave-meter",
@@ -10,6 +10,6 @@
     "skill-inventory",
     "result-overlay"
   ],
-  "status": "first-pass",
-  "blocker": "A separate raster/vector UI kit is not yet authored; current UI is integrated CSS presentation and must not be mislabeled as final art pack."
+  "status": "runtime-candidate",
+  "blocker": "Typography, contrast and responsive behavior still require owner visual approval; textures remain stretchable UI skins rather than a nine-slice atlas."
 }
