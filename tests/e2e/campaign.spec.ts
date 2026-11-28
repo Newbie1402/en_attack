@@ -30,8 +30,9 @@ test('campaign, sandbox and settings use real local boundaries', async ({ page }
   await expect(page.getByLabel('Hiện gợi ý công thức')).not.toBeChecked();
   await page.goto('/bestiary');
   await page.getByRole('button', { name: 'Đội én' }).click();
-  await expect(page.locator('.bestiary-card')).toHaveCount(3);
+  await expect(page.locator('.bestiary-card')).toHaveCount(4);
   await expect(page.getByText('Én phù thủy')).toBeVisible();
+  await expect(page.getByText('Én mìn')).toBeVisible();
   await page.goto('/play/L1');
   await expect(page.locator('#formula-help')).toHaveCount(0);
 });

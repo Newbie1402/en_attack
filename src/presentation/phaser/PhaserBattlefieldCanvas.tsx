@@ -54,6 +54,8 @@ class BattlefieldScene extends Phaser.Scene {
 
   private graphics: Phaser.GameObjects.Graphics | null = null;
 
+  private healthGraphics: Phaser.GameObjects.Graphics | null = null;
+
   private title: Phaser.GameObjects.Text | null = null;
 
   private previewStore: PreviewStore | null = null;
@@ -127,6 +129,7 @@ class BattlefieldScene extends Phaser.Scene {
     if (this.session === null) return;
     this.createAssetAnimations();
     this.graphics = this.add.graphics();
+    this.healthGraphics = this.add.graphics().setDepth(10);
     this.environmentSprite = this.add
       .image(
         0,
@@ -175,6 +178,8 @@ class BattlefieldScene extends Phaser.Scene {
     this.destroySprites(this.projectileSprites);
     this.destroySprites(this.collectingPickups);
     this.destroySprites(this.terrainSprites);
+    this.healthGraphics?.destroy();
+    this.healthGraphics = null;
     for (const sprite of this.effectSprites) sprite.destroy();
     this.effectSprites.clear();
     this.unitFrames.clear();
@@ -252,7 +257,8 @@ class BattlefieldScene extends Phaser.Scene {
   private renderScene(): void {
     const state = this.state;
     const graphics = this.graphics;
-    if (state === null || graphics === null) return;
+    const healthGraphics = this.healthGraphics;
+    if (state === null || graphics === null || healthGraphics === null) return;
     const width = this.scale.width;
     const height = this.scale.height;
     const layout = this.createLayout();
@@ -261,6 +267,7 @@ class BattlefieldScene extends Phaser.Scene {
       ?.setPosition(0, Math.max(0, layout.boardTop - layout.cellPx * 1.55))
       .setDisplaySize(width, Math.max(110, layout.cellPx * 1.55));
     graphics.clear();
+    healthGraphics.clear();
 
     graphics.fillStyle(this.theme === 'winter' ? 0xc9e1e5 : 0xc7dfaa, 1);
     graphics.fillRoundedRect(
@@ -358,7 +365,7 @@ class BattlefieldScene extends Phaser.Scene {
     this.syncProjectileSprites(state, layout);
     this.drawPreview(graphics, state, layout);
     this.drawEntityShadows(graphics, state, layout);
-    this.drawHealthBars(graphics, state, layout);
+    this.drawHealthBars(healthGraphics, state, layout);
     this.drawProjectileTrails(graphics, state, layout);
     this.title?.setText(
       state.mode === 'running'
@@ -405,7 +412,7 @@ class BattlefieldScene extends Phaser.Scene {
         }
         this.playSound('audio-sfx-throw');
       }
-      if (event.type === 'hit') {
+      if (event.type === 'hit' || event.type === 'mineHit') {
         const sprite = this.enemySprites.get(event.enemyId);
         if (sprite !== undefined) {
           sprite.setTint(event.blocked ? 0xf5c96a : 0xffffff);
@@ -452,6 +459,23 @@ class BattlefieldScene extends Phaser.Scene {
           }
         }
         this.playSound(event.blocked ? 'audio-sfx-armor-break' : 'audio-sfx-impact');
+      }
+      if (event.type === 'mineDetonated') {
+        const state = this.state;
+        if (state !== null) {
+          const layout = this.createLayout();
+          const point = worldToScreen(cellCenter(event.cell), state.board, layout);
+          this.playEffectAt('vfx-hit', point, layout.cellPx * 1.2);
+        }
+        this.playSound('audio-sfx-impact');
+      }
+      if (event.type === 'enemyInterceptedByShield') {
+        const sprite = this.enemySprites.get(event.enemyId);
+        if (sprite !== undefined) {
+          sprite.setTint(0x9bd7ff);
+          this.time.delayedCall(140, () => sprite.clearTint());
+        }
+        this.playSound('audio-sfx-select');
       }
       if (event.type === 'pickupCollected') {
         this.animatePickupCollection(event.pickupId);
@@ -714,7 +738,8 @@ class BattlefieldScene extends Phaser.Scene {
         (unit.kind === 'heavy' ||
         unit.kind === 'shield' ||
         unit.kind === 'fire' ||
-        unit.kind === 'witch'
+        unit.kind === 'witch' ||
+        unit.kind === 'mine'
           ? 1.1
           : unit.kind === 'nest'
             ? 0.9
@@ -984,12 +1009,14 @@ class BattlefieldScene extends Phaser.Scene {
 
   private unitAssetKey(kind: UnitKind): string {
     if (kind === 'nest') return 'nest-lucky-authored';
+    if (kind === 'mine') return 'swallow-mine-authored';
     if (kind === 'shield' || kind === 'fire' || kind === 'witch') return `swallow-${kind}-authored`;
     return `swallow-${kind === 'snow' ? 'normal' : kind}-poses`;
   }
 
   private unitFallbackKey(kind: UnitKind): string {
     if (kind === 'nest') return 'nest-lucky-fallback';
+    if (kind === 'mine') return 'swallow-mine-fallback';
     return `swallow-${kind === 'snow' ? 'normal' : kind}-fallback`;
   }
 

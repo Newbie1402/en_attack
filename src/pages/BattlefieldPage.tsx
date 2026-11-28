@@ -7,6 +7,7 @@ import { markLevelWon, readSave, writeSave } from '../game/application/save';
 import { cellCenter, type Cell } from '../game/domain/board/board';
 import { sampleTrajectory } from '../game/domain/math/sampler';
 import { validateFormula } from '../game/domain/math/engine';
+import { requiresFormula, unitBalance } from '../game/domain/simulation/balance';
 import {
   PhaserBattlefieldCanvas,
   type PreviewTrajectory,
@@ -43,6 +44,13 @@ const unitOptions = [
     asset: '/assets/characters/swallows/shield/swallow-shield.svg',
   },
   {
+    kind: 'mine' as const,
+    name: 'Én mìn',
+    role: 'Phục kích một lần',
+    cost: 75,
+    asset: '/assets/characters/swallows/mine/swallow-mine.svg',
+  },
+  {
     kind: 'fire' as const,
     name: 'Én lửa',
     role: 'Thiêu theo thời gian',
@@ -65,6 +73,11 @@ const unitOptions = [
   },
 ];
 
+const mineArmingSeconds = (unitBalance.mine.trapArmingTicks / 60).toLocaleString('vi-VN', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 export function BattlefieldPage(): React.JSX.Element {
   const { levelId = 'L1' } = useParams();
   const level = getLevelDefinition(levelId);
@@ -86,7 +99,7 @@ export function BattlefieldPage(): React.JSX.Element {
     if (!state.previewAllowed) return null;
     const unit =
       state.units.find((current) => current.id === state.selectedUnitId) ?? state.units[0];
-    if (unit === undefined || unit.kind === 'nest') return null;
+    if (unit === undefined || !requiresFormula(unit.kind)) return null;
     const result = validateFormula(formula);
     if (!result.ok) return null;
     const origin = cellCenter(unit.cell);
@@ -123,6 +136,10 @@ export function BattlefieldPage(): React.JSX.Element {
         if (started?.type === 'phaseStarted') setFeedback(`Pha mới: ${started.title}.`);
       } else if (events.some((event) => event.type === 'enemyBlockedByShield')) {
         setFeedback('Én khiên đã chặn một kẻ địch lọt qua.');
+      } else if (events.some((event) => event.type === 'enemyInterceptedByShield')) {
+        setFeedback('Én khiên đang ghìm chân kẻ địch trong làn.');
+      } else if (events.some((event) => event.type === 'mineDetonated')) {
+        setFeedback('Én mìn đã kích nổ và mở lại ô đất.');
       } else if (rejected?.type === 'commandRejected') {
         const messages: Record<string, string> = {
           INVALID_FORMULA: 'Công thức chưa hợp lệ hoặc không đi qua (0, 0).',
@@ -132,11 +149,13 @@ export function BattlefieldPage(): React.JSX.Element {
           PICKUP_NOT_READY: 'Vật phẩm vẫn đang nở, hãy đợi một chút.',
           INVENTORY_FULL: 'Kho đã đầy; vật phẩm vẫn ở trên sân.',
           NO_FORMULA: 'Phi công này chưa có công thức hoạt động.',
+          NO_FORMULA_REQUIRED: 'Én bị động không cần công thức đường bay.',
           FORMULA_CONFLICT: 'Công thức này đang được dùng bởi một phi công khác.',
           RELOCATION_COOLDOWN: 'Én vừa đổi vị trí; hãy đợi hồi chiêu di chuyển.',
           INSUFFICIENT_ENERGY: 'Không đủ năng lượng cho thao tác này.',
           FORBIDDEN_CELL: 'Ô này không thể triển khai hoặc đang bị chặn.',
           NEST_STATIONARY: 'Tổ may mắn không thể di chuyển.',
+          TRAP_STATIONARY: 'Én mìn đã gài, không thể di chuyển.',
         };
         setFeedback(messages[rejected.reason] ?? 'Lệnh chưa thể thực hiện.');
       } else if (events.some((event) => event.type === 'formulaConflict')) {
@@ -204,8 +223,9 @@ export function BattlefieldPage(): React.JSX.Element {
   const start = () => {
     session.dispatch({ type: 'start' });
   };
+  const selectedRequiresFormula = selectedUnit === undefined || requiresFormula(selectedUnit.kind);
   const applyFormula = () => {
-    if (selectedUnitId !== undefined && selectedUnit?.kind !== 'nest') {
+    if (selectedUnitId !== undefined && selectedUnit !== undefined && selectedRequiresFormula) {
       session.dispatch({ type: 'assignFormula', unitId: selectedUnitId, expression: formula });
     }
   };
@@ -344,7 +364,9 @@ export function BattlefieldPage(): React.JSX.Element {
             <span className="eyebrow">Đội hình</span>
             <span className="rail-count">{state.units.length}/12</span>
           </div>
-          <p className="rail-hint">Chọn một phi công để điều khiển đường bay.</p>
+          <p className="rail-hint">
+            Chọn én bắn xa để vẽ đường bay, hoặc én bị động để bố trí bẫy.
+          </p>
           <div className="unit-shop">
             {availableUnitOptions.map((option) => (
               <button
@@ -393,18 +415,24 @@ export function BattlefieldPage(): React.JSX.Element {
                       ? 'Én lửa'
                       : selectedUnit?.kind === 'witch'
                         ? 'Én phù thủy'
-                        : selectedUnit?.kind === 'nest'
-                          ? 'Tổ may mắn'
-                          : 'Én tuyết'}
+                        : selectedUnit?.kind === 'mine'
+                          ? 'Én mìn'
+                          : selectedUnit?.kind === 'nest'
+                            ? 'Tổ may mắn'
+                            : 'Én tuyết'}
             </strong>
             <small>
               {selectedUnit === undefined
                 ? 'Chưa chọn phi công'
                 : selectedUnit.kind === 'nest'
                   ? 'Tổ không phóng tuyết cầu'
-                  : selectedUnit.assignedFormula === null
-                    ? 'Chưa có công thức · cần gắn trước khi tự chiến đấu'
-                    : `${selectedUnit.attackState} · ${selectedUnit.assignedFormula.source}`}
+                  : selectedUnit.kind === 'shield'
+                    ? 'Phòng thủ bị động · chặn quái theo làn'
+                    : selectedUnit.kind === 'mine'
+                      ? `Bẫy bị động · gài ${mineArmingSeconds} giây rồi kích nổ một lần`
+                      : selectedUnit.assignedFormula === null
+                        ? 'Chưa có công thức · cần gắn trước khi tự chiến đấu'
+                        : `${selectedUnit.attackState} · ${selectedUnit.assignedFormula.source}`}
             </small>
             {selectedUnit !== undefined && selectedUnit.kind !== 'nest' && (
               <button className="rail-action" type="button" onClick={beginRelocation}>
@@ -500,8 +528,13 @@ export function BattlefieldPage(): React.JSX.Element {
             <div>
               <span className="eyebrow">Trajectory lab</span>
               <strong>
-                Vẽ đường bay cho{' '}
-                {selectedUnit?.kind === 'nest' ? 'phi công kế tiếp' : 'phi công đã chọn'}
+                {selectedRequiresFormula
+                  ? `Vẽ đường bay cho ${selectedUnit?.kind === 'nest' ? 'phi công kế tiếp' : 'phi công đã chọn'}`
+                  : selectedUnit?.kind === 'shield'
+                    ? 'Én khiên · phòng thủ bị động'
+                    : selectedUnit?.kind === 'mine'
+                      ? 'Én mìn · bẫy phục kích bị động'
+                      : 'Tổ may mắn · hậu cần bị động'}
               </strong>
             </div>
             <span className="lab-origin">
@@ -509,69 +542,89 @@ export function BattlefieldPage(): React.JSX.Element {
               {selectedUnit ? `${selectedUnit.cell.col + 1}:${selectedUnit.cell.row + 1}` : '—'}
             </span>
           </div>
-          <div className="formula-input-row">
-            <label htmlFor="formula">Đường bay y = f(x)</label>
-            <input
-              ref={formulaInputRef}
-              id="formula"
-              value={formula}
-              onChange={(event) => setFormula(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  applyFormula();
-                }
-              }}
-              aria-describedby={preferences.hints ? 'formula-help' : undefined}
-            />
-            {state.mode === 'ready' && (
-              <button className="button button-primary" type="button" onClick={start}>
-                Bắt đầu
-              </button>
-            )}
-            {state.mode === 'running' && (
-              <button
-                className="button button-primary"
-                type="button"
-                onClick={applyFormula}
-                disabled={selectedUnit?.kind === 'nest'}
-              >
-                Áp dụng công thức
-              </button>
-            )}
-            {state.mode === 'ready' && (
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={applyFormula}
-                disabled={selectedUnit?.kind === 'nest'}
-              >
-                Gắn công thức
-              </button>
-            )}
-            {(state.mode === 'won' || state.mode === 'lost') && (
-              <button className="button button-primary" type="button" onClick={resetMatch}>
-                Chơi lại
-              </button>
-            )}
-          </div>
-          <div className="formula-shortcuts" aria-label="Phím tắt toán học">
-            {['x', 'x^2', 'sin(', 'cos(', 'abs(', 'sqrt(', '(', ')', '+', '−', '×', '÷'].map(
-              (token) => (
-                <button
-                  key={token}
-                  type="button"
-                  onClick={() =>
-                    insertFormula(
-                      token === '−' ? '-' : token === '×' ? '*' : token === '÷' ? '/' : token,
-                    )
-                  }
-                >
-                  {token}
+          {selectedRequiresFormula ? (
+            <>
+              <div className="formula-input-row">
+                <label htmlFor="formula">Đường bay y = f(x)</label>
+                <input
+                  ref={formulaInputRef}
+                  id="formula"
+                  value={formula}
+                  onChange={(event) => setFormula(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      applyFormula();
+                    }
+                  }}
+                  aria-describedby={preferences.hints ? 'formula-help' : undefined}
+                />
+                {state.mode === 'ready' && (
+                  <button className="button button-primary" type="button" onClick={start}>
+                    Bắt đầu
+                  </button>
+                )}
+                {state.mode === 'running' && (
+                  <button className="button button-primary" type="button" onClick={applyFormula}>
+                    Áp dụng công thức
+                  </button>
+                )}
+                {state.mode === 'ready' && (
+                  <button className="button button-secondary" type="button" onClick={applyFormula}>
+                    Gắn công thức
+                  </button>
+                )}
+                {(state.mode === 'won' || state.mode === 'lost') && (
+                  <button className="button button-primary" type="button" onClick={resetMatch}>
+                    Chơi lại
+                  </button>
+                )}
+              </div>
+              <div className="formula-shortcuts" aria-label="Phím tắt toán học">
+                {['x', 'x^2', 'sin(', 'cos(', 'abs(', 'sqrt(', '(', ')', '+', '−', '×', '÷'].map(
+                  (token) => (
+                    <button
+                      key={token}
+                      type="button"
+                      onClick={() =>
+                        insertFormula(
+                          token === '−' ? '-' : token === '×' ? '*' : token === '÷' ? '/' : token,
+                        )
+                      }
+                    >
+                      {token}
+                    </button>
+                  ),
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="passive-detail-panel" data-testid="passive-unit-detail">
+              <span className="passive-detail-badge">Không cần công thức</span>
+              <strong>
+                {selectedUnit?.kind === 'shield'
+                  ? 'Đứng tại ô · chặn quái cùng làn'
+                  : 'Gài tại ô · nổ lan khi quái đi qua'}
+              </strong>
+              <span>
+                {selectedUnit?.kind === 'shield'
+                  ? 'Chặn tiếp xúc và bảo vệ căn cứ dùng chung một hồi chiêu.'
+                  : selectedUnit?.kind === 'mine'
+                    ? `Sau ${mineArmingSeconds} giây, vụ nổ gây sát thương diện rộng một lần rồi giải phóng ô đất.`
+                    : 'Sinh năng lượng và vật phẩm kỹ năng theo chu kỳ.'}
+              </span>
+              {state.mode === 'ready' && (
+                <button className="button button-primary" type="button" onClick={start}>
+                  Bắt đầu
                 </button>
-              ),
-            )}
-          </div>
+              )}
+              {(state.mode === 'won' || state.mode === 'lost') && (
+                <button className="button button-primary" type="button" onClick={resetMatch}>
+                  Chơi lại
+                </button>
+              )}
+            </div>
+          )}
           <div className="formula-lab-meta">
             {preferences.hints && (
               <span id="formula-help">

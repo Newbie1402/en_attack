@@ -1,6 +1,7 @@
-import type { EnemyKind, ProjectileEffect, UnitKind } from './types';
+import type { EnemyKind, ProjectileEffect, UnitBehavior, UnitKind } from './types';
 
 export interface UnitBalance {
+  readonly behavior: UnitBehavior;
   readonly cost: number;
   readonly damage: number;
   readonly cooldownTicks: number;
@@ -9,10 +10,30 @@ export interface UnitBalance {
   readonly maxHits: number;
   readonly projectileEffect: ProjectileEffect;
   readonly guardCooldownTicks: number;
+  readonly guardContactRadiusCells: number;
+  readonly guardHoldTicks: number;
+  readonly trapArmingTicks: number;
+  readonly trapTriggerRadiusCells: number;
+  readonly trapBlastRadiusCells: number;
+  readonly trapDamage: number;
+  readonly trapCharges: number;
 }
+
+const rangedRules = {
+  behavior: 'ranged_formula' as const,
+  guardCooldownTicks: 0,
+  guardContactRadiusCells: 0,
+  guardHoldTicks: 0,
+  trapArmingTicks: 0,
+  trapTriggerRadiusCells: 0,
+  trapBlastRadiusCells: 0,
+  trapDamage: 0,
+  trapCharges: 0,
+};
 
 export const unitBalance: Readonly<Record<UnitKind, UnitBalance>> = {
   snow: {
+    ...rangedRules,
     cost: 100,
     damage: 25,
     cooldownTicks: 108,
@@ -20,9 +41,9 @@ export const unitBalance: Readonly<Record<UnitKind, UnitBalance>> = {
     radius: 0.12,
     maxHits: 2,
     projectileEffect: 'normal',
-    guardCooldownTicks: 0,
   },
   frost: {
+    ...rangedRules,
     cost: 175,
     damage: 15,
     cooldownTicks: 132,
@@ -30,9 +51,9 @@ export const unitBalance: Readonly<Record<UnitKind, UnitBalance>> = {
     radius: 0.15,
     maxHits: 1,
     projectileEffect: 'chill',
-    guardCooldownTicks: 0,
   },
   heavy: {
+    ...rangedRules,
     cost: 250,
     damage: 65,
     cooldownTicks: 210,
@@ -40,9 +61,10 @@ export const unitBalance: Readonly<Record<UnitKind, UnitBalance>> = {
     radius: 0.22,
     maxHits: 1,
     projectileEffect: 'normal',
-    guardCooldownTicks: 0,
   },
   shield: {
+    ...rangedRules,
+    behavior: 'passive_guard',
     cost: 140,
     damage: 12,
     cooldownTicks: 150,
@@ -51,8 +73,11 @@ export const unitBalance: Readonly<Record<UnitKind, UnitBalance>> = {
     maxHits: 1,
     projectileEffect: 'ward',
     guardCooldownTicks: 12 * 60,
+    guardContactRadiusCells: 0.4,
+    guardHoldTicks: Math.round(0.65 * 60),
   },
   fire: {
+    ...rangedRules,
     cost: 210,
     damage: 18,
     cooldownTicks: 126,
@@ -60,9 +85,9 @@ export const unitBalance: Readonly<Record<UnitKind, UnitBalance>> = {
     radius: 0.14,
     maxHits: 1,
     projectileEffect: 'burn',
-    guardCooldownTicks: 0,
   },
   witch: {
+    ...rangedRules,
     cost: 260,
     damage: 14,
     cooldownTicks: 168,
@@ -70,9 +95,26 @@ export const unitBalance: Readonly<Record<UnitKind, UnitBalance>> = {
     radius: 0.16,
     maxHits: 1,
     projectileEffect: 'hex',
-    guardCooldownTicks: 0,
+  },
+  mine: {
+    ...rangedRules,
+    behavior: 'passive_trap',
+    cost: 75,
+    damage: 0,
+    cooldownTicks: 0,
+    horizontalSpeed: 0,
+    radius: 0,
+    maxHits: 0,
+    projectileEffect: 'normal',
+    trapArmingTicks: Math.round(0.75 * 60),
+    trapTriggerRadiusCells: 0.42,
+    trapBlastRadiusCells: 0.9,
+    trapDamage: 120,
+    trapCharges: 1,
   },
   nest: {
+    ...rangedRules,
+    behavior: 'producer',
     cost: 50,
     damage: 0,
     cooldownTicks: 0,
@@ -80,9 +122,16 @@ export const unitBalance: Readonly<Record<UnitKind, UnitBalance>> = {
     radius: 0,
     maxHits: 0,
     projectileEffect: 'normal',
-    guardCooldownTicks: 0,
   },
 };
+
+export function unitBehavior(kind: UnitKind): UnitBehavior {
+  return unitBalance[kind].behavior;
+}
+
+export function requiresFormula(kind: UnitKind): boolean {
+  return unitBehavior(kind) === 'ranged_formula';
+}
 
 export interface EnemyBalance {
   readonly health: number;

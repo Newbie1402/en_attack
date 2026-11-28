@@ -154,6 +154,7 @@ export const runtimeAssetManifest: readonly RuntimeAsset[] = [
   svg('swallow-frost-fallback', '/assets/characters/swallows/frost/swallow-frost.svg', 160, 128),
   svg('swallow-heavy-fallback', '/assets/characters/swallows/heavy/swallow-heavy.svg', 176, 144),
   svg('swallow-shield-fallback', '/assets/characters/swallows/shield/swallow-shield.svg', 176, 144),
+  svg('swallow-mine-fallback', '/assets/characters/swallows/mine/swallow-mine.svg', 176, 144),
   svg('swallow-fire-fallback', '/assets/characters/swallows/fire/swallow-fire.svg', 176, 144),
   svg('swallow-witch-fallback', '/assets/characters/swallows/witch/swallow-witch.svg', 176, 144),
   svg('nest-lucky-fallback', '/assets/characters/swallows/nest-lucky.svg', 160, 128),

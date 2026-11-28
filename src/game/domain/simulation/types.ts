@@ -2,7 +2,8 @@ import type { BoardConfig, Cell } from '../board/board';
 import type { FormulaRegistry } from '../math/quota';
 import type { ValidatedFormula, Vec2 } from '../math/types';
 
-export type UnitKind = 'snow' | 'frost' | 'heavy' | 'shield' | 'fire' | 'witch' | 'nest';
+export type UnitKind = 'snow' | 'frost' | 'heavy' | 'shield' | 'fire' | 'witch' | 'mine' | 'nest';
+export type UnitBehavior = 'ranged_formula' | 'passive_guard' | 'passive_trap' | 'producer';
 export type EnemyKind =
   'fox' | 'rabbit' | 'boar' | 'turtle' | 'raven' | 'wolf' | 'wallJumper' | 'iceGuard' | 'guardian';
 export type SkillKind = 'slow' | 'freeze' | 'doubleDamage' | 'formulaReset';
@@ -52,6 +53,7 @@ export type CommandRejection =
   | 'PROJECTILE_CAPACITY'
   | 'NO_SHOT_UNIT'
   | 'NO_FORMULA'
+  | 'NO_FORMULA_REQUIRED'
   | 'FORMULA_CONFLICT'
   | 'QUOTA'
   | 'NO_ENEMY_CAPACITY'
@@ -60,6 +62,7 @@ export type CommandRejection =
   | 'PICKUP_EXPIRED'
   | 'INVENTORY_FULL'
   | 'NEST_STATIONARY'
+  | 'TRAP_STATIONARY'
   | 'SKILL_EMPTY'
   | 'SKILL_COOLDOWN'
   | 'SKILL_ALREADY_ACTIVE'
@@ -77,6 +80,11 @@ export interface UnitState {
   readonly assignedFormula: AssignedFormula | null;
   readonly relocationAvailableTick: number;
   readonly guardAvailableTick: number;
+  readonly guardTargetId: string | null;
+  readonly guardHoldUntilTick: number;
+  readonly trapArmedTick: number;
+  readonly trapArmedNotified: boolean;
+  readonly trapCharges: number;
   readonly production: Readonly<{ nextEnergyTick: number; nextSkillTick: number }> | null;
 }
 
@@ -225,6 +233,19 @@ export type SimulationEvent =
   | Readonly<{ type: 'enemyBurned'; enemyId: string; damage: number }>
   | Readonly<{ type: 'enemyWallJumped'; enemyId: string; lane: number }>
   | Readonly<{ type: 'enemyBlockedByShield'; enemyId: string; unitId: string }>
+  | Readonly<{ type: 'enemyInterceptedByShield'; enemyId: string; unitId: string }>
+  | Readonly<{ type: 'mineArmed'; unitId: string }>
+  | Readonly<{ type: 'mineDetonated'; unitId: string; cell: Cell; enemyIds: readonly string[] }>
+  | Readonly<{
+      type: 'mineHit';
+      unitId: string;
+      enemyId: string;
+      damage: number;
+      absorbed: number;
+      blocked: boolean;
+      armorRemaining: number;
+      shieldRemaining: number;
+    }>
   | Readonly<{ type: 'enemyBreached'; enemyId: string; heartsRemaining: number }>
   | Readonly<{ type: 'enemySpawned'; enemyId: string }>
   | Readonly<{ type: 'phaseStarted'; phaseIndex: number; title: string; total: number }>

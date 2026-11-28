@@ -273,3 +273,27 @@ approval and optional wall-clock memory profiling. Phase 10 automated QA and Pha
 - Not claimed: final owner visual/provenance approval, commissioned nine-slice UI atlases, full mobile gameplay
   acceptance, long-session memory profiling or a successful networked dependency audit.
 - Next exact task: review this branch diff, create the feature PR, and merge only after the PR checks remain green.
+
+## 2026-11-28 — Passive unit combat taxonomy — PASS (SLICE)
+
+- Inputs: owner clarification that only long-range projectile units use mathematical formulas, plus the shared
+  ChatGPT gameplay contract `ranged_formula` / `passive_guard` / `passive_trap` / `producer`.
+- Changes: added behavior-driven unit balance metadata; kept snow, frost, heavy, fire and witch formula-owned;
+  made shield formula-free with same-lane swept contact interception and shared breach cooldown; added the
+  single-use Én mìn with arming, swept trigger detection, deterministic AoE target ordering, existing shield/
+  armor/health damage resolution, typed mine/shield events and atomic mine consumption. Added local mine SVG,
+  L2 shop access, bestiary entry, passive Unit Detail Panel and Phaser feedback. Health bars now render in a
+  dedicated depth-10 graphics layer so enlarged enemy sprites cannot cover them.
+- Evidence: `npm run verify` exit 0 (`lint`, `format:check`, asset check with 27 base entries and 7 pack manifests,
+  strict typecheck, 13 Vitest files / 43 tests, production build). Direct targeted simulation tests passed 3/3 and
+  strategic/v3 regression tests passed 13/13. Chrome direct inspection of `/play/L2` showed the Én mìn card,
+  successful placement, selection and passive panel text `Không cần công thức`; the Bách khoa route showed Én mìn.
+  The new Playwright suite could not launch Chromium in this sandbox because macOS denied the headless
+  `mach_port_rendezvous` bootstrap before any test assertion; no browser assertion is counted as passed from that run.
+- Acceptance: passive units never enter formula ownership, never emit mathematical projectiles, mine damage does
+  not consume `Double Damage`, high-speed trigger detection uses swept segments, and existing ranged formula tests
+  remain green. The mine SVG is an original local runtime candidate, not a claim of final commissioned animation art.
+- Not claimed: full automated Playwright pass in this restricted runner, final balance/playtest approval, production
+  mine animation atlas, long-session profiling or owner visual sign-off. `.idea/vcs.xml` remains unrelated and untracked.
+- Next exact task: review the feature diff, commit on `feat/passive-unit-mechanics`, open the PR, and merge only
+  after the remote checks are green.

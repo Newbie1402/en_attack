@@ -60,7 +60,7 @@ export const levels: Readonly<Record<LevelId, LevelDefinition>> = {
       hearts: 3,
       seed: 1002,
       startingUnits: [{ kind: 'snow', cell: { col: 1, row: 2 } }],
-      shopOffers: ['snow', 'shield', 'fire', 'nest'],
+      shopOffers: ['snow', 'shield', 'mine', 'fire', 'nest'],
       phases: [
         phase('l2-scout', 'Thám thính', 'Cáo tuyết mở đường cho đội hình.', [
           wave(0, 'fox', 1),

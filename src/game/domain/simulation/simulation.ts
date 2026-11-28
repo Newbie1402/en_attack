@@ -10,7 +10,7 @@ import { sampleTrajectory, trajectoryPointAt } from '../math/sampler';
 import { validateFormula } from '../math/engine';
 import type { ValidatedFormula, Vec2 } from '../math/types';
 import type { Cell, Obstacle } from '../board/board';
-import { enemyBalance, unitBalance } from './balance';
+import { enemyBalance, requiresFormula, unitBalance } from './balance';
 import type {
   CommandRejection,
   AssignedFormula,
@@ -100,7 +100,7 @@ function attackStateFor(
   unit: Readonly<Pick<UnitState, 'kind' | 'assignedFormula' | 'cooldownUntil'>>,
   tick: number,
 ): UnitState['attackState'] {
-  if (unit.kind === 'nest') return 'DISABLED';
+  if (!requiresFormula(unit.kind)) return 'DISABLED';
   if (unit.assignedFormula === null) return 'UNCONFIGURED';
   return unit.cooldownUntil > tick ? 'COOLDOWN' : 'READY';
 }
@@ -174,6 +174,7 @@ const DEFAULT_SHOP_POOL: readonly UnitKind[] = [
   'shield',
   'fire',
   'witch',
+  'mine',
   'nest',
 ];
 
@@ -220,10 +221,16 @@ export function createSimulation(config: SimulationConfig): SimulationState {
       cooldownUntil: 0,
       nextAttackTick: 0,
       attackIntervalTicks: unitBalance[startingUnit.kind].cooldownTicks,
-      attackState: startingUnit.kind === 'nest' ? 'DISABLED' : 'UNCONFIGURED',
+      attackState: requiresFormula(startingUnit.kind) ? 'UNCONFIGURED' : 'DISABLED',
       assignedFormula: null,
       relocationAvailableTick: 0,
       guardAvailableTick: 0,
+      guardTargetId: null,
+      guardHoldUntilTick: 0,
+      trapArmedTick:
+        startingUnit.kind === 'mine' ? unitBalance.mine.trapArmingTicks : Number.POSITIVE_INFINITY,
+      trapArmedNotified: startingUnit.kind !== 'mine',
+      trapCharges: startingUnit.kind === 'mine' ? unitBalance.mine.trapCharges : 0,
       production:
         startingUnit.kind === 'nest'
           ? {
@@ -416,10 +423,18 @@ function applyPlaceUnit(
     cooldownUntil: state.tick,
     nextAttackTick: state.tick,
     attackIntervalTicks: balance.cooldownTicks,
-    attackState: command.kind === 'nest' ? 'DISABLED' : 'UNCONFIGURED',
+    attackState: requiresFormula(command.kind) ? 'UNCONFIGURED' : 'DISABLED',
     assignedFormula: null,
     relocationAvailableTick: state.tick,
     guardAvailableTick: state.tick,
+    guardTargetId: null,
+    guardHoldUntilTick: 0,
+    trapArmedTick:
+      command.kind === 'mine'
+        ? state.tick + unitBalance.mine.trapArmingTicks
+        : Number.POSITIVE_INFINITY,
+    trapArmedNotified: command.kind !== 'mine',
+    trapCharges: command.kind === 'mine' ? unitBalance.mine.trapCharges : 0,
     production:
       command.kind === 'nest'
         ? {
@@ -447,6 +462,7 @@ function applyMoveUnit(
   const unit = state.units.find((current) => current.id === command.unitId);
   if (unit === undefined) return { state, event: rejection('NO_UNIT') };
   if (unit.kind === 'nest') return { state, event: rejection('NEST_STATIONARY') };
+  if (unit.kind === 'mine') return { state, event: rejection('TRAP_STATIONARY') };
   if (state.mode !== 'ready' && state.mode !== 'running')
     return { state, event: rejection('INVALID_MODE') };
   if (state.tick < unit.relocationAvailableTick) {
@@ -482,7 +498,7 @@ function applyAssignFormula(
   }
   const unit = state.units.find((current) => current.id === command.unitId);
   if (unit === undefined) return { state, event: rejection('NO_UNIT') };
-  if (unit.kind === 'nest') return { state, event: rejection('NO_SHOT_UNIT') };
+  if (!requiresFormula(unit.kind)) return { state, event: rejection('NO_FORMULA_REQUIRED') };
   const result = validateFormula(command.expression);
   if (!result.ok) return { state, event: rejection('INVALID_FORMULA') };
 
@@ -886,7 +902,7 @@ function scheduleAutomaticAttacks(
     const unit = current.units.find((item) => item.id === candidate.id);
     if (
       unit === undefined ||
-      unit.kind === 'nest' ||
+      !requiresFormula(unit.kind) ||
       unit.assignedFormula === null ||
       unit.attackState === 'FORMULA_LOCKED' ||
       unit.cooldownUntil > current.tick
@@ -1112,16 +1128,16 @@ function projectileTravelDirection(projectile: ProjectileState, localX: number):
   return { x: (right.x - left.x) / length, y: (right.y - left.y) / length };
 }
 
-function resolveProjectileDamage(
+function resolveEnemyDamage(
   enemy: EnemyState,
-  projectile: ProjectileState,
-  contactProgress: number,
+  damage: number,
+  effect: ProjectileState['effect'],
+  direction: Vec2,
   tick: number,
 ): Readonly<{ enemy: EnemyState; healthDamage: number; absorbed: number; blocked: boolean }> {
-  let remaining = enemy.status.hexUntil > tick ? projectile.damage * 1.35 : projectile.damage;
+  let remaining = enemy.status.hexUntil > tick ? damage * 1.35 : damage;
   const originalDamage = remaining;
   if (enemy.kind === 'boar') {
-    const direction = projectileTravelDirection(projectile, contactProgress);
     const incomingFrom = { x: -direction.x, y: -direction.y };
     const facingDot = incomingFrom.x * enemy.facingX + incomingFrom.y * 0;
     if (facingDot >= Math.cos(Math.PI / 3)) remaining = Math.round(remaining * 0.35);
@@ -1132,16 +1148,16 @@ function resolveProjectileDamage(
   remaining -= armorDamage;
   const healthDamage = Math.min(enemy.health, remaining);
   const status =
-    projectile.effect === 'burn'
+    effect === 'burn'
       ? {
           ...enemy.status,
           burnUntil: Math.max(enemy.status.burnUntil, tick + 3 * 60),
           burnDamage: Math.max(enemy.status.burnDamage, 6),
           nextBurnTick: Math.max(enemy.status.nextBurnTick, tick + 30),
         }
-      : projectile.effect === 'hex'
+      : effect === 'hex'
         ? { ...enemy.status, hexUntil: Math.max(enemy.status.hexUntil, tick + 4 * 60) }
-        : projectile.effect === 'chill'
+        : effect === 'chill'
           ? { ...enemy.status, chillUntil: Math.max(enemy.status.chillUntil, tick + 3 * 60) }
           : enemy.status;
   const nextEnemy = {
@@ -1157,6 +1173,21 @@ function resolveProjectileDamage(
     absorbed: originalDamage - healthDamage,
     blocked: originalDamage > healthDamage,
   };
+}
+
+function resolveProjectileDamage(
+  enemy: EnemyState,
+  projectile: ProjectileState,
+  contactProgress: number,
+  tick: number,
+): Readonly<{ enemy: EnemyState; healthDamage: number; absorbed: number; blocked: boolean }> {
+  return resolveEnemyDamage(
+    enemy,
+    projectile.damage,
+    projectile.effect,
+    projectileTravelDirection(projectile, contactProgress),
+    tick,
+  );
 }
 
 function advanceEnemies(state: SimulationState): Readonly<{
@@ -1237,6 +1268,227 @@ function advanceEnemies(state: SimulationState): Readonly<{
   return { enemies, events, defeatedIds };
 }
 
+function sweptPointTime(start: Vec2, end: Vec2, point: Vec2, radius: number): number | null {
+  const relativeStart = { x: start.x - point.x, y: start.y - point.y };
+  const delta = { x: end.x - start.x, y: end.y - start.y };
+  const denominator = delta.x * delta.x + delta.y * delta.y;
+  const ratio =
+    denominator === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(1, -(relativeStart.x * delta.x + relativeStart.y * delta.y) / denominator),
+        );
+  const closest = {
+    x: relativeStart.x + delta.x * ratio,
+    y: relativeStart.y + delta.y * ratio,
+  };
+  return Math.hypot(closest.x, closest.y) <= radius ? ratio : null;
+}
+
+function distanceBetween(first: Vec2, second: Vec2): number {
+  return Math.hypot(first.x - second.x, first.y - second.y);
+}
+
+function directionFrom(source: Vec2, target: Vec2): Vec2 {
+  const delta = { x: target.x - source.x, y: target.y - source.y };
+  const length = Math.hypot(delta.x, delta.y) || 1;
+  return { x: delta.x / length, y: delta.y / length };
+}
+
+function resolvePassiveCombat(
+  state: SimulationState,
+  advancedEnemies: Readonly<{
+    enemies: readonly EnemyState[];
+    events: readonly SimulationEvent[];
+    defeatedIds: readonly string[];
+  }>,
+): Readonly<{
+  state: SimulationState;
+  enemies: readonly EnemyState[];
+  events: readonly SimulationEvent[];
+  defeatedIds: readonly string[];
+}> {
+  let enemies = [...advancedEnemies.enemies];
+  let units = state.units.map((unit) =>
+    unit.kind === 'mine' && !unit.trapArmedNotified && state.tick >= unit.trapArmedTick
+      ? { ...unit, trapArmedNotified: true }
+      : unit,
+  );
+  const events: SimulationEvent[] = [];
+  const defeatedIds = new Set(advancedEnemies.defeatedIds);
+
+  for (const unit of units.filter((candidate) => candidate.kind === 'mine')) {
+    if (
+      unit.trapArmedNotified &&
+      !state.units.find((candidate) => candidate.id === unit.id)?.trapArmedNotified
+    ) {
+      events.push({ type: 'mineArmed', unitId: unit.id });
+    }
+  }
+
+  const interceptedEnemyIds = new Set<string>();
+  for (const shield of units
+    .filter((unit) => unit.kind === 'shield')
+    .sort((first, second) => first.id.localeCompare(second.id))) {
+    const currentShield = units.find((unit) => unit.id === shield.id);
+    if (currentShield === undefined) continue;
+    const center = cellCenter(currentShield.cell);
+    const target =
+      currentShield.guardTargetId === null
+        ? undefined
+        : enemies.find((enemy) => enemy.id === currentShield.guardTargetId);
+    const targetDistance =
+      target === undefined ? Number.POSITIVE_INFINITY : distanceBetween(center, target.position);
+    const targetRadius =
+      target === undefined ? 0 : unitBalance.shield.guardContactRadiusCells + target.radius;
+    if (
+      target === undefined ||
+      (state.tick >= currentShield.guardHoldUntilTick && targetDistance > targetRadius)
+    ) {
+      units = units.map((unit) =>
+        unit.id === currentShield.id
+          ? { ...unit, guardTargetId: null, guardHoldUntilTick: 0 }
+          : unit,
+      );
+    } else if (state.tick < currentShield.guardHoldUntilTick) {
+      enemies = enemies.map((enemy) =>
+        enemy.id === target.id ? { ...enemy, position: enemy.previousPosition } : enemy,
+      );
+      continue;
+    } else {
+      continue;
+    }
+    const availableShield = units.find((unit) => unit.id === currentShield.id);
+    if (availableShield === undefined || availableShield.guardAvailableTick > state.tick) continue;
+    const contactRadius = unitBalance.shield.guardContactRadiusCells;
+    const candidate = enemies
+      .filter(
+        (enemy) =>
+          enemy.health > 0 &&
+          enemy.lane === availableShield.cell.row &&
+          !interceptedEnemyIds.has(enemy.id),
+      )
+      .map((enemy) => ({
+        enemy,
+        time: sweptPointTime(
+          enemy.previousPosition,
+          enemy.position,
+          center,
+          contactRadius + enemy.radius,
+        ),
+      }))
+      .filter(
+        (entry): entry is Readonly<{ enemy: EnemyState; time: number }> => entry.time !== null,
+      )
+      .sort(
+        (first, second) =>
+          first.time - second.time || first.enemy.id.localeCompare(second.enemy.id),
+      )[0];
+    if (candidate === undefined) continue;
+    const stoppedPosition = interpolate(
+      candidate.enemy.previousPosition,
+      candidate.enemy.position,
+      candidate.time,
+    );
+    enemies = enemies.map((enemy) =>
+      enemy.id === candidate.enemy.id ? { ...enemy, position: stoppedPosition } : enemy,
+    );
+    interceptedEnemyIds.add(candidate.enemy.id);
+    units = units.map((unit) =>
+      unit.id === availableShield.id
+        ? {
+            ...unit,
+            guardAvailableTick: state.tick + unitBalance.shield.guardCooldownTicks,
+            guardTargetId: candidate.enemy.id,
+            guardHoldUntilTick: state.tick + unitBalance.shield.guardHoldTicks,
+          }
+        : unit,
+    );
+    events.push({
+      type: 'enemyInterceptedByShield',
+      enemyId: candidate.enemy.id,
+      unitId: availableShield.id,
+    });
+  }
+
+  for (const mine of units
+    .filter((unit) => unit.kind === 'mine' && unit.trapArmedNotified && unit.trapCharges > 0)
+    .sort((first, second) => first.id.localeCompare(second.id))) {
+    const center = cellCenter(mine.cell);
+    const trigger = enemies
+      .filter((enemy) => enemy.health > 0)
+      .map((enemy) => ({
+        enemy,
+        time: sweptPointTime(
+          enemy.previousPosition,
+          enemy.position,
+          center,
+          unitBalance.mine.trapTriggerRadiusCells + enemy.radius,
+        ),
+      }))
+      .filter(
+        (entry): entry is Readonly<{ enemy: EnemyState; time: number }> => entry.time !== null,
+      )
+      .sort(
+        (first, second) =>
+          first.time - second.time || first.enemy.id.localeCompare(second.enemy.id),
+      )[0];
+    if (trigger === undefined) continue;
+    const targets = enemies
+      .filter(
+        (enemy) =>
+          enemy.health > 0 &&
+          distanceBetween(center, enemy.position) <=
+            unitBalance.mine.trapBlastRadiusCells + enemy.radius,
+      )
+      .sort(
+        (first, second) =>
+          distanceBetween(center, first.position) - distanceBetween(center, second.position) ||
+          first.id.localeCompare(second.id),
+      );
+    if (targets.length === 0) continue;
+    events.push({
+      type: 'mineDetonated',
+      unitId: mine.id,
+      cell: { ...mine.cell },
+      enemyIds: targets.map((enemy) => enemy.id),
+    });
+    for (const target of targets) {
+      const damageResult = resolveEnemyDamage(
+        target,
+        unitBalance.mine.trapDamage,
+        'normal',
+        directionFrom(center, target.position),
+        state.tick,
+      );
+      enemies = enemies.map((enemy) => (enemy.id === target.id ? damageResult.enemy : enemy));
+      events.push({
+        type: 'mineHit',
+        unitId: mine.id,
+        enemyId: target.id,
+        damage: damageResult.healthDamage,
+        absorbed: damageResult.absorbed,
+        blocked: damageResult.blocked,
+        armorRemaining: damageResult.enemy.armor,
+        shieldRemaining: damageResult.enemy.shield,
+      });
+      if (damageResult.enemy.health <= 0 && !defeatedIds.has(target.id)) {
+        defeatedIds.add(target.id);
+        events.push({ type: 'enemyDefeated', enemyId: target.id });
+      }
+    }
+    units = units.filter((unit) => unit.id !== mine.id);
+  }
+
+  return {
+    state: { ...state, units },
+    enemies,
+    events,
+    defeatedIds: [...defeatedIds],
+  };
+}
+
 function advancePhaseLifecycle(
   state: SimulationState,
   enemies: readonly EnemyState[],
@@ -1277,21 +1529,23 @@ function advanceState(
   const automatic = scheduleAutomaticAttacks(produced.state);
   const baseState = automatic.state;
   const advancedEnemies = advanceEnemies(baseState);
+  const passive = resolvePassiveCombat(baseState, advancedEnemies);
   const events: SimulationEvent[] = [
     ...scheduled.events,
     ...produced.events,
     ...automatic.events,
     ...advancedEnemies.events,
+    ...passive.events,
   ];
-  const defeated = new Set(advancedEnemies.defeatedIds);
+  const defeated = new Set(passive.defeatedIds);
   const projectiles: ProjectileState[] = [];
-  let currentEnemies = advancedEnemies.enemies;
-  let currentBoard = baseState.board;
-  let bossPhase: 0 | 1 | 2 = baseState.bossPhase;
-  let quotaActive = baseState.quotaActive;
-  let previewAllowed = baseState.previewAllowed;
-  let nextIdValue = baseState.nextId;
-  for (const projectile of baseState.projectiles) {
+  let currentEnemies = passive.enemies;
+  let currentBoard = passive.state.board;
+  let bossPhase: 0 | 1 | 2 = passive.state.bossPhase;
+  let quotaActive = passive.state.quotaActive;
+  let previewAllowed = passive.state.previewAllowed;
+  let nextIdValue = passive.state.nextId;
+  for (const projectile of passive.state.projectiles) {
     const maxX = projectile.path.at(-1)?.x ?? 0;
     const nextProgressX = Math.min(
       maxX,
@@ -1394,7 +1648,7 @@ function advanceState(
   }
   currentEnemies = currentEnemies.filter((enemy) => !defeated.has(enemy.id));
   let hearts = baseState.hearts;
-  let units = baseState.units;
+  let units = passive.state.units;
   currentEnemies = currentEnemies.filter((enemy) => {
     if (enemy.position.x > 0) return true;
     const guard = units.find(
@@ -1421,7 +1675,7 @@ function advanceState(
   });
   const phaseLifecycle = advancePhaseLifecycle(
     {
-      ...baseState,
+      ...passive.state,
       enemies: currentEnemies,
       projectiles,
     },
@@ -1434,7 +1688,7 @@ function advanceState(
     phaseState.allWavesSpawned &&
     currentEnemies.length === 0 &&
     projectiles.length === 0 &&
-    baseState.tick > 0;
+    passive.state.tick > 0;
   const lost = hearts <= 0;
   const mode = lost ? 'lost' : won ? 'won' : 'running';
   if (mode === 'won' || mode === 'lost') events.push({ type: 'matchEnded', result: mode });
@@ -1443,11 +1697,11 @@ function advanceState(
     attackState:
       unit.attackState === 'FORMULA_LOCKED'
         ? unit.attackState
-        : attackStateFor(unit, baseState.tick),
+        : attackStateFor(unit, passive.state.tick),
   }));
   return {
     state: {
-      ...baseState,
+      ...passive.state,
       ...phaseState,
       tick: baseState.tick + 1,
       board: currentBoard,
@@ -1460,7 +1714,7 @@ function advanceState(
       enemies: currentEnemies,
       projectiles,
       mode,
-      formulaRegistry: baseState.formulaRegistry,
+      formulaRegistry: passive.state.formulaRegistry,
     },
     events,
   };
