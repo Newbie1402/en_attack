@@ -249,3 +249,27 @@ approval and optional wall-clock memory profiling. Phase 10 automated QA and Pha
   returns to Zod-validated `defaultSave` only after confirmation; mobile settings layout stacks cleanly.
 - Not claimed: final owner visual sign-off, commissioned animation atlases or a full mobile gameplay pass.
 - Next exact task: inspect the binary screenshot diff, then open and merge the feature PR.
+
+## 2026-11-28 — Visual concept overhaul — PASS (slice)
+
+- Inputs: owner visual-overhaul request, `references/gameplay-concept-01.png`,
+  `references/gameplay-concept-02.png`, `references/mascot-original.png`, existing Pack 01–06 local assets,
+  and the shared art-direction review for the Spring Garden vertical slice.
+- Changes: skinned the gameplay HUD, unit rail, tactical bag, trajectory lab and result card with local
+  Pack 06 wood/parchment/button/heart assets while retaining semantic DOM controls; enlarged authored swallow
+  and enemy sprites from board-cell scale, added y-aware presentation depth, enlarged projectiles and hit/defeat
+  VFX, strengthened projectile trails, and added a wood-framed board. Spring now uses the local garden backdrop
+  and sky color instead of the mislabeled snow-heavy spring scenic strip; winter keeps its seasonal scenic strip.
+  Updated `public/assets/manifests/ui.json` to report the runtime-candidate UI skin honestly.
+- Evidence: `npm run verify` exit 0 (`lint`, `format:check`, `assets:check`, strict `typecheck`, 12 Vitest files /
+  40 tests, production build); final Playwright suite exit 0 with 13/13 Chromium tests serially against
+  `http://127.0.0.1:4174`; final captures under `artifacts/visual-qa/v3-after/` were visually inspected at
+  1440×900 for Spring and Winter plus responsive desktop sizes. The initial sandbox Chromium run was not counted
+  because macOS denied its `mach_port`; the permissioned reruns passed. `npm audit --omit=dev` was attempted but
+  the registry request failed DNS resolution, so no audit result is claimed.
+- Acceptance: gameplay simulation/math/economy ownership is unchanged; formula assignment, placement, phase,
+  pickup, menu and winter routes remain green; all displayed art remains local and the approved swallow silhouette
+  is preserved. Known Vite warning: Phaser remains a large single bundle.
+- Not claimed: final owner visual/provenance approval, commissioned nine-slice UI atlases, full mobile gameplay
+  acceptance, long-session memory profiling or a successful networked dependency audit.
+- Next exact task: review this branch diff, create the feature PR, and merge only after the PR checks remain green.
