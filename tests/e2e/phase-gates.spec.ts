@@ -52,7 +52,7 @@ test('Escape cancels board modes and toggles the authoritative pause state', asy
   await expect(page.getByRole('button', { name: 'Hủy thao tác' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Bắt đầu' }).click();
   const pauseButton = page.getByRole('button', { name: 'Tạm dừng' });
-  await expect(pauseButton).toBeVisible();
+  await expect(pauseButton).toBeEnabled();
   await pauseButton.press('Escape');
   await expect(page.getByRole('button', { name: 'Tiếp tục' })).toBeVisible();
   await page.getByRole('button', { name: 'Tiếp tục' }).press('Escape');

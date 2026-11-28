@@ -48,6 +48,14 @@ export function writeSave(
   }
 }
 
+export function clearSave(storage: Storage | undefined = globalThis.localStorage): void {
+  try {
+    storage?.removeItem(saveKey);
+  } catch {
+    // Private browsing and storage errors must not block navigation.
+  }
+}
+
 export function markLevelWon(save: GameSave, levelId: string): GameSave {
   const wonLevels = save.wonLevels.includes(levelId)
     ? save.wonLevels
