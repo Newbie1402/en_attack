@@ -562,6 +562,32 @@
   font-size: 0.65rem;
   font-variant-numeric: tabular-nums;
 }
+.passive-detail-panel {
+  display: grid;
+  min-height: 58px;
+  align-content: center;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid #c9d7bc;
+  border-radius: 9px;
+  color: #52654d;
+  background: rgb(232 245 213 / 72%);
+}
+.passive-detail-panel strong {
+  color: #24354a;
+  font-family: 'Trebuchet MS', 'Arial Rounded MT Bold', ui-sans-serif, sans-serif;
+  font-size: 0.78rem;
+}
+.passive-detail-panel span:last-child {
+  font-size: 0.68rem;
+}
+.passive-detail-badge {
+  color: #d15d24;
+  font-size: 0.61rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .formula-input-row {
   gap: 8px;
 }

@@ -51,6 +51,13 @@ const entries = [
     detail: 'Chặn một lần kẻ địch thủng cùng làn rồi hồi khiên.',
   },
   {
+    name: 'Én mìn',
+    kind: 'mine',
+    group: 'swallow',
+    image: '/assets/characters/swallows/mine/swallow-mine.svg',
+    detail: 'Gài tại ô, phát hiện quái đi qua rồi nổ diện rộng một lần.',
+  },
+  {
     name: 'Én lửa',
     kind: 'fire',
     group: 'swallow',
