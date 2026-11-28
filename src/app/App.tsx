@@ -20,6 +20,9 @@ export function App(): React.JSX.Element {
   const isGameplay = location.pathname.startsWith('/play/');
   return (
     <div className={isGameplay ? 'app-shell gameplay-shell' : 'app-shell'}>
+      <a className="skip-link" href="#main-content">
+        Bỏ qua đến nội dung chính
+      </a>
       {!isGameplay && (
         <header className="topbar">
           <NavLink className="brand-lockup" to="/" aria-label="SnowGraph trang chủ">
@@ -45,7 +48,7 @@ export function App(): React.JSX.Element {
           </nav>
         </header>
       )}
-      <main>
+      <main id="main-content">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/campaign" element={<CampaignPage />} />

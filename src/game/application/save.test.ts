@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { defaultSave, markLevelWon, readSave, writeSave } from './save';
+import { clearSave, defaultSave, markLevelWon, readSave, writeSave } from './save';
 
 function storage(): Storage {
   const values = new Map<string, string>();
@@ -27,5 +27,8 @@ describe('versioned local save', () => {
     expect(won.unlockedLevels).toEqual(['L1', 'L2']);
     writeSave(won, local);
     expect(readSave(local)).toEqual(won);
+
+    clearSave(local);
+    expect(readSave(local)).toEqual(defaultSave);
   });
 });

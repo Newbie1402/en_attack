@@ -18,6 +18,7 @@ approval and optional wall-clock memory profiling. Phase 10 automated QA and Pha
 | 10 QA | PASS WITH PROFILE LIMITATION | Verify, full browser suite, audit, CSP/container smoke and 10-minute simulated cap profile pass; wall-clock memory trend remains unmeasured. |
 | 11 Release | PASS (LOCAL) | Non-root Nginx container, `/healthz`, deep-route fallback, immutable asset cache and security headers pass locally. |
 | 12 Strategic combat extension | PASS (SLICE) | Multi-phase scheduler, deterministic defender reroll, shield/fire/witch roles, wall-jumper/ice-guard enemies and browser HUD coverage pass; full long-term balance/playtest remains open. |
+| 13 Menu and collection-surface polish | PASS (SLICE) | Landing, campaign icons/progress, bestiary portraits/filter, settings profile/reset, skip link and favicon integrated; desktop/mobile browser evidence and local-asset checks pass. |
 
 ## Append for each execution
 - Date, phase, status (IN PROGRESS / PASS / BLOCKED), scope and changes.
@@ -227,3 +228,24 @@ approval and optional wall-clock memory profiling. Phase 10 automated QA and Pha
   sign-off or a wall-clock memory trend. The new SVGs are local runtime fallbacks and remain subject to the
   existing visual/provenance gate.
 - Next exact task: inspect the staged diff, run the branch pre-push checks, then open a green PR into `main`.
+
+## 2026-11-28 — Menu and collection-surface polish — PASS (SLICE)
+
+- Inputs: owner screenshots for landing, campaign and bestiary; `.codex/04`, `.codex/15`, `.codex/16`,
+  `.codex/23`, `.codex/29`, `.codex/31`, `.codex/35`; existing React route shell and local asset manifest.
+- Changes: replaced campaign text-only nodes with local portraits, locks, connectors and progress; replaced
+  bestiary dots with local portraits and enemy/defender filters; upgraded landing with the approved local
+  swallow portrait, product-story sections and favicon; upgraded settings with grouped toggles, local-save
+  summary and confirmed reset; added skip-link accessibility affordance. Added `.codex/36`, save reset coverage,
+  menu E2E assertions, corrected a readiness race in the Escape acceptance test, and screenshot evidence under
+  `artifacts/visual-qa/menu-polish/`.
+- Evidence: `npm run verify` exit 0 (`lint`, `format:check`, `assets:check`, `typecheck`, 12 files / 40 Vitest
+  tests and production build); full Playwright suite exit 0 with 13/13 passing serially against the branch Vite
+  server on port 4174; direct browser inspection confirmed landing, campaign, bestiary and settings surfaces.
+  New menu E2E captures desktop 1440×900 and settings 390×844; local asset response failures were 0. A parallel
+  six-worker browser attempt was not counted because Chromium failed to launch with macOS `mach_port` permission
+  errors before any test ran.
+- Acceptance: no gameplay simulation or Phaser ownership changed; route surfaces use local art only; reset
+  returns to Zod-validated `defaultSave` only after confirmation; mobile settings layout stacks cleanly.
+- Not claimed: final owner visual sign-off, commissioned animation atlases or a full mobile gameplay pass.
+- Next exact task: inspect the binary screenshot diff, then open and merge the feature PR.
